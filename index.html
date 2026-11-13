@@ -93,32 +93,32 @@ function renderCalDay(){`
       // La vista Hoy muestra el origen de cada actividad y prioriza Intendente.
       html = html.replace(
         "const iso=todayISO();\n  const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(a.time||'').localeCompare(b.time||''));",
-        "const iso=todayISO();\n  const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(b.gcalLabel==='Intendente')-(a.gcalLabel==='Intendente')||(a.time||'').localeCompare(b.time||''));"
+        "const iso=todayISO();\n  const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(b.gcalLabel==='Intendente')-(a.gcalLabel==='Intendente')||(b.gcalLabel==='PRENSA'||b.type==='Prensa / Medio')-(a.gcalLabel==='PRENSA'||a.type==='Prensa / Medio')||(a.time||'').localeCompare(b.time||''));"
       );
       html = html.replace(
         "esc(ev.desc||'(sin título)')",
-        "(ev.gcalLabel?'<span style=\"display:inline-block;background:'+(ev.gcalColor||'#64748b')+';color:white;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:800;margin-right:6px\">'+(ev.gcalLabel==='Intendente'?'★ INTENDENTE · PRIORIDAD MÁXIMA':esc(ev.gcalLabel))+'</span>':'')+esc(ev.desc||'(sin título)')"
+        "(ev.gcalLabel?'<span style=\"display:inline-block;background:'+(ev.gcalLabel==='PRENSA'?'#e91e63':ev.gcalColor||'#64748b')+';color:white;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:800;margin-right:6px\">'+(ev.gcalLabel==='Intendente'?'★ INTENDENTE · PRIORIDAD MÁXIMA':ev.gcalLabel==='PRENSA'?'★ PRENSA':esc(ev.gcalLabel))+'</span>':'')+esc(ev.desc||'(sin título)')"
       );
       // Etiquetas y prioridad visibles directamente en el HTML del calendario.
       html = html.replace(
         "const evs=state.events.filter(e=>e.date===iso);",
-        "const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(b.gcalLabel==='Intendente')-(a.gcalLabel==='Intendente')||(a.time||'').localeCompare(b.time||''));"
+        "const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(b.gcalLabel==='Intendente')-(a.gcalLabel==='Intendente')||(b.gcalLabel==='PRENSA'||b.type==='Prensa / Medio')-(a.gcalLabel==='PRENSA'||a.type==='Prensa / Medio')||(a.time||'').localeCompare(b.time||''));"
       );
       html = html.replace(
         "const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(a.time||'').localeCompare(b.time||''));",
-        "const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(b.gcalLabel==='Intendente')-(a.gcalLabel==='Intendente')||(a.time||'').localeCompare(b.time||''));"
+        "const evs=state.events.filter(e=>e.date===iso).sort((a,b)=>(b.gcalLabel==='Intendente')-(a.gcalLabel==='Intendente')||(b.gcalLabel==='PRENSA'||b.type==='Prensa / Medio')-(a.gcalLabel==='PRENSA'||a.type==='Prensa / Medio')||(a.time||'').localeCompare(b.time||''));"
       );
       html = html.replace(
         "evs.slice(0,3).forEach(e=>{html+='<div class=\"ce\">'+esc((e.time||'')+' '+(e.desc||''))+'</div>'});",
-        "evs.slice(0,3).forEach(e=>{const mayor=e.gcalLabel==='Intendente'||e.type==='Agenda Intendente';const col=mayor?'#4285f4':e.gcalColor||'#64748b';html+='<div class=\"ce\" style=\"border-left:4px solid '+col+';padding-left:5px\">'+(mayor?'<strong style=\"color:#4285f4\">★ INTENDENTE · </strong>':'')+esc((e.time||'')+' '+(e.desc||''))+'</div>'});"
+        "evs.slice(0,3).forEach(e=>{const mayor=e.gcalLabel==='Intendente'||e.type==='Agenda Intendente';const prensa=!mayor&&(e.gcalLabel==='PRENSA'||e.type==='Prensa / Medio');const col=mayor?'#4285f4':prensa?'#e91e63':e.gcalColor||'#64748b';html+='<div class=\"ce\" style=\"border-left:4px solid '+col+';padding-left:5px\">'+(mayor?'<strong style=\"color:#4285f4\">★ INTENDENTE · </strong>':prensa?'<strong style=\"color:#e91e63\">★ PRENSA · </strong>':'')+esc((e.time||'')+' '+(e.desc||''))+'</div>'});"
       );
       html = html.replace(
         "items.push('<div class=\"li\" onclick=\"editEvent(\\''+e.id+'\\')\"><div class=\"li-i\"",
-        "items.push('<div class=\"li\" style=\"border-left:5px solid '+(e.gcalLabel==='Intendente'||e.type==='Agenda Intendente'?'#4285f4':e.gcalColor||'#64748b')+';padding-left:8px\" onclick=\"editEvent(\\''+e.id+'\\')\"><div class=\"li-i\""
+        "items.push('<div class=\"li\" style=\"border-left:5px solid '+(e.gcalLabel==='Intendente'||e.type==='Agenda Intendente'?'#4285f4':e.gcalLabel==='PRENSA'||e.type==='Prensa / Medio'?'#e91e63':e.gcalColor||'#64748b')+';padding-left:8px\" onclick=\"editEvent(\\''+e.id+'\\')\"><div class=\"li-i\""
       );
       html = html.replace(
         "esc(e.desc||'')+'</div><div class=\"li-s\">'+esc(e.time||'')",
-        "(e.gcalLabel==='Intendente'||e.type==='Agenda Intendente'?'<span style=\"display:inline-block;background:#4285f4;color:white;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:800;margin-right:6px\">★ INTENDENTE · PRIORIDAD MÁXIMA</span>':'')+esc(e.desc||'')+'</div><div class=\"li-s\">'+esc(e.time||'')"
+        "(e.gcalLabel==='Intendente'||e.type==='Agenda Intendente'?'<span style=\"display:inline-block;background:#4285f4;color:white;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:800;margin-right:6px\">★ INTENDENTE · PRIORIDAD MÁXIMA</span>':e.gcalLabel==='PRENSA'||e.type==='Prensa / Medio'?'<span style=\"display:inline-block;background:#e91e63;color:white;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:800;margin-right:6px\">★ PRENSA</span>':'')+esc(e.desc||'')+'</div><div class=\"li-s\">'+esc(e.time||'')"
       );
       document.open();
       document.write(html);
