@@ -40,6 +40,7 @@ const calendars = [
   ['intendente', '642f04e4333c91e3c67f35a779bd775a7c4cc6d05700da68376b0ff313ea9f0b@group.calendar.google.com'],
   ['prensa', '5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61@group.calendar.google.com'],
   ['municipal', 'tresarroyosprensa@gmail.com'],
+  ['intendente2', 'intendente.tsas@gmail.com'],
 ];
 const snapshots = await Promise.all(calendars.map(async ([name, id]) => {
   const url = 'https://calendar.google.com/calendar/ical/'+encodeURIComponent(id)+'/public/basic.ics';
@@ -51,7 +52,7 @@ const snapshots = await Promise.all(calendars.map(async ([name, id]) => {
   }
   const expanded=expandRecurringICS(text);
   return { name, text:expanded.text, expanded:expanded.expanded, events: (expanded.text.match(/BEGIN:VEVENT/g) || []).length };
-}));
+}).map(p => p.catch(error => ({error:String(error)}))));
 // Usa la misma conexión pública que ya utiliza el panel. Los eventos se guardan
 // en su base existente; no se escriben archivos ni se publican eventos en GitHub.
 const configResponse=await fetch('https://raw.githubusercontent.com/marianelahut-lang/panel-comunicacion/bc2b796cb330c12c0fe06eda2c3a82e4995bcd17/index.html',{signal:AbortSignal.timeout(15000)});
