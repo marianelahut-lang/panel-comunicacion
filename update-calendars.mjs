@@ -37,7 +37,6 @@ function expandRecurringICS(raw){
   return {text:raw.replace('END:VCALENDAR',extra+'END:VCALENDAR'),expanded:count};
 }
 const calendars = [
-  ['intendente', '642f04e4333c91e3c67f35a779bd775a7c4cc6d05700da68376b0ff313ea9f0b@group.calendar.google.com'],
   ['prensa', '5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61@group.calendar.google.com'],
   ['municipal', 'tresarroyosprensa@gmail.com'],
   ['intendente2', 'intendente.tsas@gmail.com'],
