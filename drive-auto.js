@@ -438,14 +438,14 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 
-/* Cuatro calendarios oficiales: Intendente, PRENSA, Prensa Municipal y Agenda Intendente 2. */
+/* Tres calendarios oficiales: Intendente (nuevo), PRENSA y Prensa Municipal. */
 (function(){
   'use strict';
   var CALENDARS=[
     {
-      id:'642f04e4333c91e3c67f35a779bd775a7c4cc6d05700da68376b0ff313ea9f0b@group.calendar.google.com',
-      url:'https://calendar.google.com/calendar/ical/642f04e4333c91e3c67f35a779bd775a7c4cc6d05700da68376b0ff313ea9f0b%40group.calendar.google.com/public/basic.ics',
-      label:'Intendente',type:'Agenda Intendente',prefix:'gcal_',file:'intendente.ics'
+      id:'intendente.tsas@gmail.com',
+      url:'https://calendar.google.com/calendar/ical/intendente.tsas%40gmail.com/public/basic.ics',
+      label:'Intendente',type:'Agenda Intendente',prefix:'gcal_intendente2_',file:'intendente2.ics'
     },
     {
       id:'5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61@group.calendar.google.com',
@@ -456,11 +456,6 @@
       id:'tresarroyosprensa@gmail.com',
       url:'https://calendar.google.com/calendar/ical/tresarroyosprensa%40gmail.com/public/basic.ics',
       label:'Prensa Municipal',type:'Municipal',prefix:'gcal_municipal_',file:'municipal.ics'
-    },
-    {
-      id:'intendente.tsas@gmail.com',
-      url:'https://calendar.google.com/calendar/ical/intendente.tsas%40gmail.com/public/basic.ics',
-      label:'Agenda Intendente 2',type:'Agenda Intendente',prefix:'gcal_intendente2_',file:'intendente2.ics'
     }
   ];
   var SYNC_MS=5*60*1000;
@@ -486,7 +481,7 @@
     var gc=byId('gcUrl');
     if(gc)gc.value=CALENDARS.map(function(c){return c.label}).join(' + ');
     var btn=byId('autoSyncBtn');
-    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (4 calendarios · cada 5 min)':' Auto-sync: OFF';
+    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (3 calendarios · cada 5 min)':' Auto-sync: OFF';
     var del=byId('gcDel');
     if(del)del.classList.toggle('hide',false);
   }
@@ -643,8 +638,8 @@
         setStatus('<span style="color:var(--rd)">Sincronizacion parcial</span><br><span class="t-m">No se pudo descargar: '+failed.map(function(r){return r.label}).join(', ')+'</span>');
         if(!opts.silent)toastSafe('Algunos calendarios no se pudieron actualizar','err');
       }else{
-        setStatus('<span style="color:var(--gr)">4 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
-        if(!opts.silent)toastSafe('4 calendarios sincronizados','suc');
+        setStatus('<span style="color:var(--gr)">3 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
+        if(!opts.silent)toastSafe('3 calendarios sincronizados','suc');
       }
       refreshControls();
       return results;
@@ -676,7 +671,7 @@
       ensureConfig();
       schedule();
       syncAllCalendars({silent:true});
-      toastSafe('Auto-sync activado para 4 calendarios','suc');
+      toastSafe('Auto-sync activado para 3 calendarios','suc');
     };
     schedule();
     setTimeout(function(){syncAllCalendars({silent:true})},1200);
