@@ -438,7 +438,7 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 
-/* Tres calendarios oficiales: Intendente, PRENSA y Prensa Municipal. */
+/* Cuatro calendarios oficiales: Intendente, PRENSA, Prensa Municipal y Agenda Intendente 2. */
 (function(){
   'use strict';
   var CALENDARS=[
@@ -456,6 +456,11 @@
       id:'tresarroyosprensa@gmail.com',
       url:'https://calendar.google.com/calendar/ical/tresarroyosprensa%40gmail.com/public/basic.ics',
       label:'Prensa Municipal',type:'Municipal',prefix:'gcal_municipal_',file:'municipal.ics'
+    },
+    {
+      id:'intendente.tsas@gmail.com',
+      url:'https://calendar.google.com/calendar/ical/intendente.tsas%40gmail.com/public/basic.ics',
+      label:'Agenda Intendente 2',type:'Agenda Intendente',prefix:'gcal_intendente2_',file:'intendente2.ics'
     }
   ];
   var SYNC_MS=5*60*1000;
@@ -481,7 +486,7 @@
     var gc=byId('gcUrl');
     if(gc)gc.value=CALENDARS.map(function(c){return c.label}).join(' + ');
     var btn=byId('autoSyncBtn');
-    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (3 calendarios · cada 5 min)':' Auto-sync: OFF';
+    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (4 calendarios · cada 5 min)':' Auto-sync: OFF';
     var del=byId('gcDel');
     if(del)del.classList.toggle('hide',false);
   }
@@ -582,7 +587,7 @@
       seen[id]=true;
       var data={
         id:id,date:dt.date,time:dt.time,desc:ev.SUMMARY||'(sin titulo)',loc:ev.LOCATION||'',
-        type:cal.type,cover:false,gcalSource:true,gcalCalendarId:cal.id,gcalLabel:cal.label,gcalColor:cal.file==='intendente.ics'?'#4285f4':cal.file==='prensa.ics'?'#f691b2':'#f83a22',
+        type:cal.type,cover:false,gcalSource:true,gcalCalendarId:cal.id,gcalLabel:cal.label,gcalColor:cal.type==='Agenda Intendente'?'#4285f4':cal.file==='prensa.ics'?'#f691b2':'#f83a22',
         gcalUID:ev.UID||'',notes:ev.DESCRIPTION||'',updated:Date.now()
       };
       var exists=state.events.find(function(x){
@@ -638,8 +643,8 @@
         setStatus('<span style="color:var(--rd)">Sincronizacion parcial</span><br><span class="t-m">No se pudo descargar: '+failed.map(function(r){return r.label}).join(', ')+'</span>');
         if(!opts.silent)toastSafe('Algunos calendarios no se pudieron actualizar','err');
       }else{
-        setStatus('<span style="color:var(--gr)">3 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
-        if(!opts.silent)toastSafe('3 calendarios sincronizados','suc');
+        setStatus('<span style="color:var(--gr)">4 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
+        if(!opts.silent)toastSafe('4 calendarios sincronizados','suc');
       }
       refreshControls();
       return results;
@@ -671,7 +676,7 @@
       ensureConfig();
       schedule();
       syncAllCalendars({silent:true});
-      toastSafe('Auto-sync activado para 3 calendarios','suc');
+      toastSafe('Auto-sync activado para 4 calendarios','suc');
     };
     schedule();
     setTimeout(function(){syncAllCalendars({silent:true})},1200);
