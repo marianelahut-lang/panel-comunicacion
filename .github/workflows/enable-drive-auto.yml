@@ -20,12 +20,17 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path('index.html')
           text = p.read_text(encoding='utf-8')
           tag = '<script src="drive-auto.js"></script>'
-          if tag not in text:
-              text = text.replace('</body>', tag + '\n</body>')
-              p.write_text(text, encoding='utf-8')
+          # Only consider standalone script tags, including cache-busting versions.
+          # Never replace </body> inside an embedded JavaScript string.
+          if not re.search(r'(?m)^\s*<script\s+src="drive-auto\.js(?:\?[^"]*)?"></script>\s*$', text):
+              head, sep, tail = text.rpartition('</body>')
+              if not sep:
+                  raise RuntimeError('Missing closing body tag')
+              p.write_text(head + tag + '\n' + sep + tail, encoding='utf-8')
           PY
       - name: Commit patch
         run: |
