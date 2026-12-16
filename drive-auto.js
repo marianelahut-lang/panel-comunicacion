@@ -441,6 +441,9 @@
 /* Tres calendarios oficiales: Intendente (nuevo), PRENSA y Prensa Municipal. */
 (function(){
   'use strict';
+  // El HTML puede cargar este archivo más de una vez durante el arranque.
+  if(window.__pcomCalendarSyncInstalled)return;
+  window.__pcomCalendarSyncInstalled=true;
   var CALENDARS=[
     {
       id:'intendente.tsas@gmail.com',
@@ -551,8 +554,10 @@
   async function fetchICS(cal){
     if(!calendarFeeds)return null;
     var feed=calendarFeeds.calendars.find(function(item){return 'calendar-'+cal.file===item.file});
-    if(!feed||feed.stale||typeof feed.text!=='string')return null;
-    if(feed.text.indexOf('BEGIN:VCALENDAR')>=0&&feed.text.indexOf('END:VCALENDAR')>=0)return {text:feed.text,via:'Google Calendar'};
+    if(!feed||typeof feed.text!=='string')return null;
+    var age=Date.now()-Date.parse(feed.updatedAt||calendarFeeds.updatedAt);
+    var stale=!!feed.stale||!Number.isFinite(age)||age>15*60*1000;
+    if(feed.text.indexOf('BEGIN:VCALENDAR')>=0&&feed.text.indexOf('END:VCALENDAR')>=0)return {text:feed.text,via:'Google Calendar',stale:stale,error:feed.stale?'Google no pudo entregar el calendario':'',updatedAt:feed.updatedAt||calendarFeeds.updatedAt};
     return null;
   }
   async function loadCalendarFeeds(){
@@ -566,18 +571,19 @@
       var meta=rows[0]&&rows[0].value;
       if(!meta||!Array.isArray(meta.calendars))return null;
       var age=Date.now()-Date.parse(meta.updatedAt);
-      if(!Number.isFinite(age)||age>15*60*1000||age< -5*60*1000)return null;
+      if(!Number.isFinite(age)||age< -5*60*1000)return null;
+      // GitHub Actions no garantiza la frecuencia del cron. La última copia sigue siendo útil.
       return meta;
     }catch(e){}finally{clearTimeout(timeout)}
     return null;
   }
   async function syncOne(cal){
     var got=await fetchICS(cal);
-    if(!got)return {label:cal.label,ok:false,imported:0,updated:0,removed:0,skipped:0};
+    if(!got)return {label:cal.label,ok:false,error:'Google no entregó el calendario; se conservan los eventos existentes',imported:0,updated:0,removed:0,skipped:0};
     var imported=0,updated=0,skipped=0,seen={};
     parseICS(got.text).forEach(function(ev){
       var dt=parseDate(ev.DTSTART);
-      if(!dt||!dt.date){skipped++;return}
+      if(!dt||!dt.date||String(ev.STATUS||'').toUpperCase()==='CANCELLED'){skipped++;return}
       var id=eventId(cal,ev,dt);
       seen[id]=true;
       var data={
@@ -590,6 +596,7 @@
       });
       if(exists){
         seen[exists.id]=true;
+        if(got.stale)return; // Una copia antigua jamás pisa una actividad ya guardada.
         var currentCover=exists.cover;
         Object.assign(exists,data);
         if(typeof currentCover==='boolean')exists.cover=currentCover;
@@ -603,7 +610,7 @@
     var before=state.events.length;
     return {
       label:cal.label,ok:true,imported:imported,updated:updated,
-      removed:before-state.events.length,skipped:skipped,via:got.via
+      removed:before-state.events.length,skipped:skipped,via:got.via,stale:got.stale,error:got.error,updatedAt:got.updatedAt
     };
   }
   async function syncAllCalendars(opts){
@@ -613,7 +620,7 @@
     try{
       calendarFeeds=await loadCalendarFeeds();
       if(!calendarFeeds){
-        setStatus('<span style="color:var(--rd)">Sincronización detenida: no hay datos recientes de Google (menos de 15 minutos). No se modificaron los eventos.</span>');
+        setStatus('<span style="color:var(--rd)">Sin conexión con la agenda de Google. Se conservan los eventos guardados.</span>');
         if(!opts.silent)toastSafe('No hay datos recientes de Google Calendar','err');
         return [];
       }
@@ -631,12 +638,18 @@
         if(hasFn('updateBadges'))updateBadges();
       }catch(e){}
       var failed=results.filter(function(r){return !r.ok});
+      var cached=results.filter(function(r){return r.ok&&r.stale});
+      var failedSource=results.filter(function(r){return r.ok&&r.error});
       var imported=results.reduce(function(n,r){return n+r.imported},0);
       var updated=results.reduce(function(n,r){return n+r.updated},0);
       var removed=results.reduce(function(n,r){return n+r.removed},0);
-      if(failed.length){
-        setStatus('<span style="color:var(--rd)">Sincronizacion parcial</span><br><span class="t-m">No se pudo descargar: '+failed.map(function(r){return r.label}).join(', ')+'</span>');
-        if(!opts.silent)toastSafe('Algunos calendarios no se pudieron actualizar','err');
+      if(failed.length||cached.length){
+        var details=[];
+        if(failed.length)details.push('No disponible: '+failed.map(function(r){return r.label}).join(', '));
+        if(failedSource.length)details.push('Google no entregó: '+failedSource.map(function(r){return r.label}).join(', '));
+        if(cached.length)details.push('Última copia disponible: '+cached.map(function(r){return r.label+' ('+new Date(r.updatedAt).toLocaleString('es-AR')+')'}).join(', '));
+        setStatus('<span style="color:var(--rd)">Agenda parcialmente actualizada</span><br><span class="t-m">'+details.join('<br>')+'<br>Se conservan las actividades guardadas.</span>');
+        if(!opts.silent)toastSafe('Agenda parcialmente actualizada; revisá el estado de cada calendario','err');
       }else{
         setStatus('<span style="color:var(--gr)">3 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
         if(!opts.silent)toastSafe('3 calendarios sincronizados','suc');
@@ -652,8 +665,11 @@
     if(!ensureConfig())return;
     timer=setInterval(function(){syncAllCalendars({silent:true})},SYNC_MS);
   }
+  var installed=false;
   function installOverrides(){
+    if(installed)return true;
     if(!ready())return false;
+    installed=true;
     if(hasFn('openGCal')&&!window.openGCal.__threeCalendars){
       var originalOpenGCal=window.openGCal;
       window.openGCal=function(){
