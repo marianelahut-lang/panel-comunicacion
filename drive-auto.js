@@ -438,18 +438,13 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 
-/* Tres calendarios oficiales: Intendente (nuevo), PRENSA y Prensa Municipal. */
+/* Importación pública: PRENSA y Prensa Municipal. Intendente se consulta en Google con autorización individual. */
 (function(){
   'use strict';
   // El HTML puede cargar este archivo más de una vez durante el arranque.
   if(window.__pcomCalendarSyncInstalled)return;
   window.__pcomCalendarSyncInstalled=true;
   var CALENDARS=[
-    {
-      id:'intendente.tsas@gmail.com',
-      url:'https://calendar.google.com/calendar/ical/intendente.tsas%40gmail.com/public/basic.ics',
-      label:'Intendente',type:'Agenda Intendente',prefix:'gcal_intendente2_',file:'intendente2.ics'
-    },
     {
       id:'5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61@group.calendar.google.com',
       url:'https://calendar.google.com/calendar/ical/5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61%40group.calendar.google.com/public/basic.ics',
@@ -484,7 +479,7 @@
     var gc=byId('gcUrl');
     if(gc)gc.value=CALENDARS.map(function(c){return c.label}).join(' + ');
     var btn=byId('autoSyncBtn');
-    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (3 calendarios · cada 5 min)':' Auto-sync: OFF';
+    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (2 calendarios · cada 5 min)':' Auto-sync: OFF';
     var del=byId('gcDel');
     if(del)del.classList.toggle('hide',false);
   }
@@ -697,8 +692,8 @@
         setStatus('<span style="color:var(--rd)">Agenda parcialmente actualizada</span><br><span class="t-m">'+details.join('<br>')+'<br>Se conservan las actividades guardadas.</span>');
         if(!opts.silent)toastSafe('Agenda parcialmente actualizada; revisá el estado de cada calendario','err');
       }else{
-        setStatus('<span style="color:var(--gr)">3 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
-        if(!opts.silent)toastSafe('3 calendarios sincronizados','suc');
+        setStatus('<span style="color:var(--gr)">2 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
+        if(!opts.silent)toastSafe('2 calendarios sincronizados','suc');
       }
       refreshControls();
       return results;
@@ -743,7 +738,7 @@
       ensureConfig();
       schedule();
       syncAllCalendars({silent:true});
-      toastSafe('Auto-sync activado para 3 calendarios','suc');
+      toastSafe('Auto-sync activado para 2 calendarios','suc');
     };
     schedule();
     setTimeout(function(){syncAllCalendars({silent:true})},1200);

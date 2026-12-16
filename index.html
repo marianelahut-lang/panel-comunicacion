@@ -24,7 +24,11 @@
       const res = await fetch(source, {cache:'no-store'});
       if(!res.ok) throw new Error('HTTP '+res.status);
       let html = await res.text();
-      html = html.replace('src="drive-auto.js"', 'src="drive-auto.js?v=calendar-fixes-20261216-r3"');
+      html = html.replace('src="drive-auto.js"', 'src="drive-auto.js?v=calendar-private-20261216-r4"');
+      // La agenda completa se muestra dentro de Google, sin guardar datos privados en el panel.
+      html = html.replace("<div id=\"calBox\"></div>", "<details id=\"agendaIntendentePrivada\" class=\"card\" style=\"margin:0 0 14px; padding:14px\" ontoggle=\"if(this.open){var f=this.querySelector('iframe');if(!f.getAttribute('src'))f.src=f.dataset.src;}\"><summary style=\"cursor:pointer;font-weight:700;font-size:16px;color:var(--tx)\">Agenda privada de Pablo (Intendente)</summary><div class=\"ct-s\" style=\"margin:10px 0\">Consultá la agenda completa y actualizada con tu cuenta de Google autorizada. No se copia al almacenamiento del panel.</div><div class=\"fl\" style=\"margin:8px 0 12px;flex-wrap:wrap\"><a class=\"btn btn-s\" style=\"text-decoration:none\" href=\"https://calendar.google.com/calendar/u/0/r\" target=\"_blank\" rel=\"noopener noreferrer\">Abrir Google Calendar</a><button class=\"btn btn-s\" type=\"button\" onclick=\"var f=document.getElementById('agendaIntendenteFrame');f.src=f.dataset.src\">Actualizar agenda privada</button></div><iframe id=\"agendaIntendenteFrame\" title=\"Agenda privada del Intendente\" data-src=\"https://calendar.google.com/calendar/embed?src=intendente.tsas%40gmail.com&amp;ctz=America%2FArgentina%2FBuenos_Aires&amp;mode=AGENDA&amp;hl=es\" style=\"width:100%;height:620px;border:0;border-radius:8px;background:#fff\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\"></iframe><div class=\"ct-s\" style=\"margin-top:8px\">Si Google no muestra los eventos, iniciá sesión con la cuenta a la que se compartió el calendario. La agenda privada es de consulta; para asignar cobertura en el panel, registrá únicamente las actividades autorizadas.</div></details><div id=\"calBox\"></div>");
+      html = html.replace('<b>¿Cómo hago público el calendario?</b>', '<b>PRENSA y Prensa Municipal</b>');
+      html = html.replace(/1\. En Google Calendar, andá a "Mis calendarios"[\s\S]*?4\. Pegá esa URL acá arriba/, 'Los dos calendarios públicos se importan automáticamente. La agenda de Pablo se consulta desde Calendario → Agenda privada de Pablo, con los permisos de tu cuenta Google.');
       // Corrige el botón agrupado de reclamos: el mensaje JSON debe escapar
       // sus comillas para no cortar el atributo onclick en el HTML generado.
       html = html.replace(
@@ -131,6 +135,6 @@ function renderCalDay(){`
     }
   })();
   </script>
-<script src="drive-auto.js?v=calendar-fixes-20261216-r3"></script>
+<script src="drive-auto.js?v=calendar-private-20261216-r4"></script>
 </body>
 </html>

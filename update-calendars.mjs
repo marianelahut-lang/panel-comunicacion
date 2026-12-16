@@ -39,7 +39,7 @@ function expandRecurringICS(raw){
 const calendars = [
   ['prensa', '5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61@group.calendar.google.com'],
   ['municipal', 'tresarroyosprensa@gmail.com'],
-  ['intendente2', 'intendente.tsas@gmail.com'],
+  // La agenda privada del Intendente se consulta directamente en Google; nunca se descarga a esta base pública.
 ];
 const snapshots = await Promise.all(calendars.map(async ([name, id]) => {
   try {
