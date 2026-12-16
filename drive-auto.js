@@ -438,7 +438,7 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 
-/* Importación pública: PRENSA y Prensa Municipal. Intendente se consulta en Google con autorización individual. */
+/* Importación pública: PRENSA, Prensa Municipal e Intendente. */
 (function(){
   'use strict';
   // El HTML puede cargar este archivo más de una vez durante el arranque.
@@ -454,6 +454,11 @@
       id:'tresarroyosprensa@gmail.com',
       url:'https://calendar.google.com/calendar/ical/tresarroyosprensa%40gmail.com/public/basic.ics',
       label:'Prensa Municipal',type:'Municipal',prefix:'gcal_municipal_',file:'municipal.ics'
+    },
+    {
+      id:'intendente.tsas@gmail.com',
+      url:'https://calendar.google.com/calendar/ical/intendente.tsas%40gmail.com/public/basic.ics',
+      label:'Intendente',type:'Agenda Intendente',prefix:'gcal_intendente_',file:'intendente.ics'
     }
   ];
   var SYNC_MS=5*60*1000;
@@ -479,7 +484,7 @@
     var gc=byId('gcUrl');
     if(gc)gc.value=CALENDARS.map(function(c){return c.label}).join(' + ');
     var btn=byId('autoSyncBtn');
-    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (2 calendarios · cada 5 min)':' Auto-sync: OFF';
+    if(btn)btn.textContent=state.config.googleAutoSync?' Auto-sync: ON (3 calendarios · cada 5 min)':' Auto-sync: OFF';
     var del=byId('gcDel');
     if(del)del.classList.toggle('hide',false);
   }
@@ -623,7 +628,7 @@
       var data={
         id:id,date:dt.date,time:dt.time,desc:ev.SUMMARY||'(sin titulo)',loc:ev.LOCATION||'',
         type:cal.type,cover:false,gcalSource:true,gcalCalendarId:cal.id,gcalLabel:cal.label,gcalColor:cal.type==='Agenda Intendente'?'#4285f4':cal.file==='prensa.ics'?'#f691b2':'#f83a22',
-        gcalUID:uniqueUID(ev),notes:ev.DESCRIPTION||'',updated:Date.now()
+        gcalUID:uniqueUID(ev),notes:cal.type==='Agenda Intendente'?'':ev.DESCRIPTION||'',updated:Date.now()
       };
       var exists=state.events.find(function(x){
         return x.id===id||(x.gcalCalendarId===cal.id&&x.gcalUID&&data.gcalUID&&x.gcalUID===data.gcalUID);
@@ -692,8 +697,8 @@
         setStatus('<span style="color:var(--rd)">Agenda parcialmente actualizada</span><br><span class="t-m">'+details.join('<br>')+'<br>Se conservan las actividades guardadas.</span>');
         if(!opts.silent)toastSafe('Agenda parcialmente actualizada; revisá el estado de cada calendario','err');
       }else{
-        setStatus('<span style="color:var(--gr)">2 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
-        if(!opts.silent)toastSafe('2 calendarios sincronizados','suc');
+        setStatus('<span style="color:var(--gr)">3 calendarios actualizados</span><br><span class="t-m">'+imported+' nuevos · '+updated+' actualizados · '+removed+' quitados<br>Última lectura de Google: '+new Date(calendarFeeds.updatedAt).toLocaleString('es-AR')+'</span>');
+        if(!opts.silent)toastSafe('3 calendarios sincronizados','suc');
       }
       refreshControls();
       return results;
@@ -738,7 +743,7 @@
       ensureConfig();
       schedule();
       syncAllCalendars({silent:true});
-      toastSafe('Auto-sync activado para 2 calendarios','suc');
+      toastSafe('Auto-sync activado para 3 calendarios','suc');
     };
     schedule();
     setTimeout(function(){syncAllCalendars({silent:true})},1200);

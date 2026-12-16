@@ -36,10 +36,28 @@ function expandRecurringICS(raw){
   // Las ocurrencias sintéticas cubren el período de trabajo del panel.
   return {text:raw.replace('END:VCALENDAR',extra+'END:VCALENDAR'),expanded:count};
 }
+// Del calendario público del Intendente se conservan únicamente los
+// campos necesarios para planificar cobertura. No se copian invitados,
+// organizadores, notas, adjuntos ni alarmas, y se omiten eventos privados.
+function minimizeMayorFeed(raw){
+  const root=new ICAL.Component(ICAL.parse(raw));
+  const eventFields=new Set(['uid','dtstart','dtend','duration','summary','location','rrule','rdate','exdate','recurrence-id','status','class']);
+  const calendarFields=new Set(['version','prodid','calscale','x-wr-timezone']);
+  for(const p of root.getAllProperties())if(!calendarFields.has(p.name))root.removeProperty(p);
+  for(const component of root.getAllSubcomponents()){
+    if(component.name==='vtimezone')continue;
+    if(component.name!=='vevent'){root.removeSubcomponent(component);continue;}
+    const classification=String(component.getFirstPropertyValue('class')||'').toUpperCase();
+    if(classification==='PRIVATE'||classification==='CONFIDENTIAL'){root.removeSubcomponent(component);continue;}
+    for(const p of component.getAllProperties())if(!eventFields.has(p.name))component.removeProperty(p);
+    for(const child of component.getAllSubcomponents())component.removeSubcomponent(child);
+  }
+  return root.toString();
+}
 const calendars = [
   ['prensa', '5544ba9213caabc95391100bdbbf45c01574bd0112e1ad7198123c4a36a8de61@group.calendar.google.com'],
   ['municipal', 'tresarroyosprensa@gmail.com'],
-  // La agenda privada del Intendente se consulta directamente en Google; nunca se descarga a esta base pública.
+  ['intendente', 'intendente.tsas@gmail.com'],
 ];
 const snapshots = await Promise.all(calendars.map(async ([name, id]) => {
   try {
@@ -50,7 +68,7 @@ const snapshots = await Promise.all(calendars.map(async ([name, id]) => {
   if (!text.includes('BEGIN:VCALENDAR') || !text.includes('END:VCALENDAR')) {
     console.warn(name+': respuesta no válida'); return {name,error:'respuesta no válida'};
   }
-  const expanded=expandRecurringICS(text);
+  const expanded=expandRecurringICS(name==='intendente'?minimizeMayorFeed(text):text);
   return { name, text:expanded.text, expanded:expanded.expanded, events: (expanded.text.match(/BEGIN:VEVENT/g) || []).length };
   } catch(error) { console.warn(name+': '+String(error)); return {name,error:String(error)}; }
 }));
@@ -76,6 +94,8 @@ const value={
     if(fresh) return {name,events:fresh.events,text:fresh.text,file:'calendar-'+name+'.ics',updatedAt:new Date().toISOString()};
     const old = (previous.calendars||[]).find(x=>x.name===name);
     const error = snapshots.find(x=>x.name===name)?.error || 'No disponible';
+    // Si Google retira el acceso al Intendente, no se sirve una copia antigua del feed.
+    if(name==='intendente'&&/HTTP (401|403|404|410)$/.test(error))return {name,error,stale:true,file:'calendar-'+name+'.ics'};
     return old && typeof old.text==='string' ? {...old,stale:true,error} : {name,error,stale:true,file:'calendar-'+name+'.ics'};
   }),
 };
