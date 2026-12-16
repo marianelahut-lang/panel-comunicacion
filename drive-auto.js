@@ -498,21 +498,34 @@
     state.config.syncMode='auto';
     state.config.__calendarRealtimeConfigured=true;
     state.config.__threeCalendarsConfigured=true;
-    try{saveState()}catch(e){}
+    try{if(typeof currentUser!=='undefined'&&currentUser)saveState()}catch(e){}
     refreshControls();
     return true;
   }
-  function parseDate(s){
+  function localParts(date,zone){
+    var parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
+    return Object.fromEntries(parts.map(function(p){return [p.type,p.value]}));
+  }
+  function parseDate(s,zone){
     if(!s)return null;
     var m=String(s).match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(?:\d{2})?(Z)?)?/);
     if(!m)return null;
     if(!m[4]||!m[5])return {date:m[1]+'-'+m[2]+'-'+m[3],time:''};
-    if(m[6]){
-      var d=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4]),Number(m[5])));
-      return {
-        date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
-        time:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')
-      };
+    if(m[6]||zone){
+      try{
+        var instant=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
+        if(!m[6]&&zone){
+          var requested=instant;
+          for(var i=0;i<3;i++){
+            var p=localParts(new Date(instant),zone);
+            var observed=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);
+            instant+=requested-observed;
+            if(requested===observed)break;
+          }
+        }
+        var local=localParts(new Date(instant),'America/Argentina/Buenos_Aires');
+        return {date:local.year+'-'+local.month+'-'+local.day,time:local.hour+':'+local.minute};
+      }catch(err){/* A timezone that the browser does not recognize is treated as local. */}
     }
     return {date:m[1]+'-'+m[2]+'-'+m[3],time:m[4]+':'+m[5]};
   }
@@ -526,14 +539,33 @@
       if(!cur)return;
       var idx=line.indexOf(':');
       if(idx<0)return;
-      var key=line.slice(0,idx).split(';')[0];
+      var header=line.slice(0,idx);
+      var key=header.split(';')[0].toUpperCase();
+      var zone=header.match(/(?:^|;)TZID="?([^";]+)"?/i);
+      if(zone)cur[key+'__TZID']=zone[1];
       var val=line.slice(idx+1).replace(/\\n/g,'\n').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');
       cur[key]=val;
     });
-    return events;
+    // The workflow expands RRULE series. Avoid importing the raw master twice
+    // when its first occurrence is already represented by a synthetic record.
+    var synthetic=new Set(events.filter(function(ev){return /-instance-\d{8}T\d{6}$/.test(ev.UID||'')}).map(function(ev){return ev.UID}));
+    return events.filter(function(ev){
+      if(!ev.RRULE||!ev.UID)return true;
+      var dt=parseDate(ev.DTSTART,ev.DTSTART__TZID);
+      if(!dt||!dt.time)return true;
+      var stamp=dt.date.replace(/-/g,'')+'T'+dt.time.replace(':','')+'00';
+      return !synthetic.has(ev.UID+'-instance-'+stamp);
+    });
+  }
+  function uniqueUID(ev){
+    if(!ev.UID)return '';
+    if(!ev['RECURRENCE-ID'])return ev.UID;
+    var rec=parseDate(ev['RECURRENCE-ID'],ev['RECURRENCE-ID__TZID']);
+    if(!rec)return ev.UID+'-recurrence-'+ev['RECURRENCE-ID'];
+    return ev.UID+'-instance-'+rec.date.replace(/-/g,'')+'T'+(rec.time||'00:00').replace(':','')+'00';
   }
   function eventId(cal,ev,dt){
-    return cal.prefix+(ev.UID||(dt.date+'_'+dt.time+'_'+(ev.SUMMARY||'').slice(0,20)));
+    return cal.prefix+(uniqueUID(ev)||(dt.date+'_'+dt.time+'_'+(ev.SUMMARY||'').slice(0,20)));
   }
   function dedupeCalendarEvents(){
     var out=[],seen={};
@@ -581,15 +613,22 @@
     var got=await fetchICS(cal);
     if(!got)return {label:cal.label,ok:false,error:'Google no entregó el calendario; se conservan los eventos existentes',imported:0,updated:0,removed:0,skipped:0};
     var imported=0,updated=0,skipped=0,seen={};
+    var records=new Map();
     parseICS(got.text).forEach(function(ev){
-      var dt=parseDate(ev.DTSTART);
-      if(!dt||!dt.date||String(ev.STATUS||'').toUpperCase()==='CANCELLED'){skipped++;return}
+      var dt=parseDate(ev.DTSTART,ev.DTSTART__TZID);
+      if(!dt||!dt.date){skipped++;return}
       var id=eventId(cal,ev,dt);
+      var prior=records.get(id);
+      if(!prior||ev['RECURRENCE-ID'])records.set(id,{ev:ev,dt:dt});
+    });
+    records.forEach(function(record,id){
+      var ev=record.ev,dt=record.dt;
+      if(String(ev.STATUS||'').toUpperCase()==='CANCELLED'){skipped++;return;}
       seen[id]=true;
       var data={
         id:id,date:dt.date,time:dt.time,desc:ev.SUMMARY||'(sin titulo)',loc:ev.LOCATION||'',
         type:cal.type,cover:false,gcalSource:true,gcalCalendarId:cal.id,gcalLabel:cal.label,gcalColor:cal.type==='Agenda Intendente'?'#4285f4':cal.file==='prensa.ics'?'#f691b2':'#f83a22',
-        gcalUID:ev.UID||'',notes:ev.DESCRIPTION||'',updated:Date.now()
+        gcalUID:uniqueUID(ev),notes:ev.DESCRIPTION||'',updated:Date.now()
       };
       var exists=state.events.find(function(x){
         return x.id===id||(x.gcalCalendarId===cal.id&&x.gcalUID&&data.gcalUID&&x.gcalUID===data.gcalUID);
@@ -597,10 +636,17 @@
       if(exists){
         seen[exists.id]=true;
         if(got.stale)return; // Una copia antigua jamás pisa una actividad ya guardada.
-        var currentCover=exists.cover;
-        Object.assign(exists,data);
-        if(typeof currentCover==='boolean')exists.cover=currentCover;
-        updated++;
+        // Preserve the existing ID, which other modules use for assignments.
+        var currentCover=exists.cover, currentId=exists.id;
+        var changed=['date','time','desc','loc','type','gcalSource','gcalCalendarId','gcalLabel','gcalColor','gcalUID'].some(function(k){return exists[k]!==data[k]});
+        if(changed){
+          var previousNotes=exists.notes;
+          Object.assign(exists,data);
+          exists.id=currentId;
+          if(typeof currentCover==='boolean')exists.cover=currentCover;
+          if(previousNotes)exists.notes=previousNotes;
+          updated++;
+        }
       }else{
         state.events.push(data);
         imported++;
@@ -615,7 +661,7 @@
   }
   async function syncAllCalendars(opts){
     opts=opts||{};
-    if(syncing||!ensureConfig())return;
+    if(syncing||typeof currentUser==='undefined'||!currentUser||!ensureConfig())return;
     syncing=true;
     try{
       calendarFeeds=await loadCalendarFeeds();
@@ -629,8 +675,8 @@
         setStatus('Actualizando '+CALENDARS[i].label+'...','var(--ac)');
         results.push(await syncOne(CALENDARS[i]));
       }
-      dedupeCalendarEvents();
-      saveState();
+      // Do not destructively deduplicate historical records: some have linked coverage.
+      if(results.some(function(r){return r.imported||r.updated}))saveState();
       try{
         if(hasFn('renderCal'))renderCal();
         if(hasFn('renderCalDay'))renderCalDay();
@@ -683,6 +729,16 @@
     window.syncGoogleCal.__driveAutoDeletePatch=true;
     window.syncThreeCalendars=syncAllCalendars;
     window.scheduleAutoSync=schedule;
+    // Refresh as soon as the user signs in rather than waiting for the interval.
+    if(hasFn('startApp')&&!window.startApp.__calendarLogin){
+      var start=window.startApp;
+      window.startApp=function(){
+        var result=start.apply(this,arguments);
+        setTimeout(function(){syncAllCalendars({silent:true})},1500);
+        return result;
+      };
+      window.startApp.__calendarLogin=true;
+    }
     window.autoSyncToggle=function(){
       ensureConfig();
       schedule();
